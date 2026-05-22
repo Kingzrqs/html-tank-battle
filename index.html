@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>HTML 坦克大战</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -50,6 +51,85 @@
     border: 0; cursor: pointer; font-weight: bold; letter-spacing: 1px;
   }
   .stage { position: relative; }
+  .stage canvas { display: block; max-width: 100%; height: auto; }
+
+  /* ---- Touch / virtual controls ---- */
+  .touch-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 520px;
+    margin: 24px auto 40px;
+    padding: 0 8px;
+    gap: 20px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(3, 56px);
+    gap: 6px;
+  }
+  .dpad button {
+    background: #2a2a2a;
+    color: #f7c948;
+    border: 2px solid #444;
+    border-radius: 10px;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    padding: 0;
+  }
+  .dpad button:active { background: #3a3a3a; transform: scale(0.94); }
+  .dpad-up    { grid-column: 2; grid-row: 1; }
+  .dpad-left  { grid-column: 1; grid-row: 2; }
+  .dpad-right { grid-column: 3; grid-row: 2; }
+  .dpad-down  { grid-column: 2; grid-row: 3; }
+  .actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .fire-btn {
+    width: 96px; height: 96px;
+    background: #d04848;
+    color: #fff;
+    border: 0;
+    border-radius: 50%;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 4px 0 #7a2424;
+  }
+  .fire-btn:active { background: #b03030; transform: translateY(2px); box-shadow: 0 2px 0 #7a2424; }
+  .pause-btn {
+    width: 96px; height: 36px;
+    background: #2a2a2a;
+    color: #ddd;
+    border: 2px solid #444;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pause-btn:active { background: #3a3a3a; }
+
+  /* ---- Responsive layout ---- */
+  @media (max-width: 760px) {
+    body { padding: 10px; }
+    h1 { font-size: 18px; }
+    .hint { font-size: 12px; margin-bottom: 8px; }
+    .wrap { flex-direction: column; gap: 10px; width: 100%; align-items: center; }
+    .stage { width: 100%; max-width: 520px; }
+    .panel { width: 100%; max-width: 520px; }
+    .panel .legend { display: none; }
+    .panel .row { display: inline-flex; margin: 0 10px 0 0; font-size: 12px; }
+    .panel h2 { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -79,6 +159,19 @@
         <div>消灭所有敌方坦克，</div>
         <div>保护下方基地。</div>
       </div>
+    </div>
+  </div>
+
+  <div class="touch-controls" id="touchControls">
+    <div class="dpad">
+      <button data-key="ArrowUp" class="dpad-up" aria-label="上">▲</button>
+      <button data-key="ArrowLeft" class="dpad-left" aria-label="左">◀</button>
+      <button data-key="ArrowRight" class="dpad-right" aria-label="右">▶</button>
+      <button data-key="ArrowDown" class="dpad-down" aria-label="下">▼</button>
+    </div>
+    <div class="actions">
+      <button data-key=" " class="fire-btn" aria-label="开火">开火</button>
+      <button id="pauseBtn" class="pause-btn" aria-label="暂停">暂停</button>
     </div>
   </div>
 
@@ -646,6 +739,37 @@
   }
 
   document.getElementById('restartBtn').addEventListener('click', resetGame);
+
+  // ---- Touch / virtual button bindings ----
+  function bindHoldButton(btn, key) {
+    const press = (e) => {
+      e.preventDefault();
+      // For arrow keys we only want one direction held at a time so the
+      // player doesn't fight diagonal input from sticky touches.
+      if (key.startsWith('Arrow')) {
+        keys['ArrowUp'] = keys['ArrowDown'] = keys['ArrowLeft'] = keys['ArrowRight'] = false;
+      }
+      keys[key] = true;
+      btn.setPointerCapture && btn.setPointerCapture(e.pointerId);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      keys[key] = false;
+    };
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  document.querySelectorAll('[data-key]').forEach((btn) => {
+    bindHoldButton(btn, btn.getAttribute('data-key'));
+  });
+  document.getElementById('pauseBtn').addEventListener('click', () => { paused = !paused; });
+
+  // Prevent page from scrolling when swiping on the canvas
+  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  canvas.addEventListener('touchmove',  (e) => e.preventDefault(), { passive: false });
 
   resetGame();
   requestAnimationFrame(loop);
